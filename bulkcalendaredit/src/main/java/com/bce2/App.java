@@ -2,75 +2,37 @@ package com.bce2;
 
 import net.fortuna.ical4j.data.CalendarBuilder;
 import net.fortuna.ical4j.data.CalendarOutputter;
-import net.fortuna.ical4j.data.ParserException;
 
 import net.fortuna.ical4j.model.component.VEvent;
 import net.fortuna.ical4j.model.component.VTimeZone;
 import net.fortuna.ical4j.model.Calendar;
 import net.fortuna.ical4j.model.Component;
 import net.fortuna.ical4j.model.Property;
-import net.fortuna.ical4j.model.TextList;
-import net.fortuna.ical4j.model.property.CalScale;
 import net.fortuna.ical4j.model.property.Categories;
 import net.fortuna.ical4j.model.property.Description;
 import net.fortuna.ical4j.model.property.DtEnd;
-import net.fortuna.ical4j.model.property.DtStamp;
 import net.fortuna.ical4j.model.property.DtStart;
-import net.fortuna.ical4j.model.property.Location;
-import net.fortuna.ical4j.model.property.ProdId;
-import net.fortuna.ical4j.model.property.RRule;
-import net.fortuna.ical4j.model.property.Status;
 import net.fortuna.ical4j.model.property.Summary;
-import net.fortuna.ical4j.model.property.Uid;
 import net.fortuna.ical4j.model.property.Url;
-import net.fortuna.ical4j.model.property.Version;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
-import java.net.URI;
-import java.net.URISyntaxException;
-import java.time.DateTimeException;
+
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.Temporal;
-import java.time.temporal.TemporalAmount;
 import java.time.ZonedDateTime;
+import java.time.Duration;
 
 import java.util.ArrayList;
-import java.util.Date;
-import java.util.List;
-import java.util.function.UnaryOperator;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
-import net.fortuna.ical4j.model.TextList;
-import net.fortuna.ical4j.model.property.Url;
-
-import java.net.URI;
-import java.net.URISyntaxException;
-import java.time.DateTimeException;
-import java.time.Duration;
-import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.time.OffsetDateTime;
-import java.time.Period;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
-import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
-import java.time.temporal.Temporal;
-import java.time.temporal.TemporalAmount;
 import java.util.List;
 import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
@@ -78,8 +40,11 @@ import java.util.regex.Pattern;
 
 public class App 
 {
+    // List of filters as anonymous inner classes
     private static Filter[] filterList = {
         new Filter() {
+            // startDate filter
+            // filters events by their start date relative to a given date (before, after, or equal to)
             public String getName() {
                 return "startDate";
             }
@@ -129,6 +94,8 @@ public class App
         },
 
         new Filter() {
+            // endDate filter
+            // filters events by their end date relative to a given date (before, after, or equal to)
             public String getName() {
                 return "endDate";
             }
@@ -178,6 +145,8 @@ public class App
         },
 
         new Filter() {
+            // name filter
+            // filters events by if they contain a search string in their name (called SUMMARY in iCalendar)
             public String getName() {
                 return "name";
             }
@@ -205,6 +174,8 @@ public class App
         },
 
         new Filter() {
+            // category filter
+            // filters events by if they contain a specified category
             public String getName() {
                 return "category";
             }
@@ -234,6 +205,8 @@ public class App
         },
 
         new Filter() {
+            // description filter
+            // filters events by if they contain a search string in their description
             public String getName() {
                 return "description";
             }
@@ -261,12 +234,23 @@ public class App
         }
     };
 
-    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("H:mm");
+    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("H:mm"); // Hour:Minute time format for use in editing
+    
+    // parse days-hours-minutes in this format: 2d7h24m
+    // the regex pattern below looks for 1-6 digits followed by a d, 1-6 digits followed by an h, and 1-6 digits followed by an m
+    // each one of these is held in its own group, which can be accessed by having a Matcher object "m"
+    //   and setting it to AMOUNT_PATTERN.matcher(string). Then each group can be accessed with m.group(index)
     private static final Pattern AMOUNT_PATTERN = Pattern.compile("(?:(\\d{1,6})d)?(?:(\\d{1,6})h)?(?:(\\d{1,6})m)?");
+    
+    // this one is similar but has one group for a number (1-6 digits) and a character representing the unit of time
+    //   where d = day, w = week, m = month, y = year. Group 1 is the number, group 2 is the character
     private static final Pattern DATE_AMOUNT_PATTERN = Pattern.compile("(\\d{1,6})([dwmy])");
 
+    // List of edit commands as anonymous inner classes
     private static Edit[] editList = {
         new Edit() {
+            // delete command
+            // deletes all events in list
             public String getName() {
                 return "delete";
             }
@@ -282,6 +266,8 @@ public class App
         },
 
         new Edit() {
+            // time command
+            // sets time of event or shifts it by an amount
             public String getName() {
                 return "time";
             }
@@ -440,6 +426,7 @@ public class App
                 IO.println("filter <data> <criteria> - update list to only events that match filter");
                 IO.println("preview <n> - show first n events in current list");
                 IO.println("edit <data> <change> - update all events in list with given change");
+                IO.println("reset - resets list of selected events");
                 IO.println("export <filename> - export file with name filename");
                 IO.println("exit - end program");
             } else if (input.toLowerCase().startsWith("filter")) {
@@ -531,6 +518,7 @@ public class App
                         }
                     }
 
+                    // edit not in list -> alert user
                     if (selected == null) {
                         IO.println("Command Format Error: Could Not Find Edit \"" + parts[1] + "\"");
                         continue;
@@ -568,15 +556,18 @@ public class App
                     events.clear();
                     events.addAll(remaining);
 
+                    // if deleted events -> say how many were deleted + how many remain
+                    // otherwise say how many were edited + skipped
                     if (!deleted.isEmpty()) {
                         IO.println("Deleted " + deleted.size() + " events, " + events.size() + " remain");
                     } else {
                         IO.println("Edited " + edited + " events, skipped " + skipped + " that the edit didn't apply to");
                     }
                 }
-                        } else if (input.toLowerCase().startsWith("export")) {
+            } else if (input.toLowerCase().startsWith("export")) {
                 String[] parts = input.trim().split("\\s+");
 
+                // filename check
                 if (parts.length == 1) {
                     IO.println("Command Format Error: No filename provided");
                     continue;
@@ -613,17 +604,21 @@ public class App
                 Calendar toWrite = calendar;
                 if (filteredOnly) {
                     toWrite = new Calendar();
+                    // add all properties back to calendar
                     for (Property p : calendar.getProperties()) {
                         toWrite.add(p);
                     }
+                    // add timezone definitions back to calendar
                     for (VTimeZone vtz : calendar.<VTimeZone>getComponents(Component.VTIMEZONE)) {
                         toWrite.add(vtz);
                     }
+                    // add events from filtered list to calendar
                     for (VEvent event : events) {
                         toWrite.add(event);
                     }
                 }
 
+                // write file
                 try (FileOutputStream fout = new FileOutputStream(file)) {
                     new CalendarOutputter().output(toWrite, fout);
                     IO.println("Exported " + (filteredOnly ? events.size() + " filtered" : "all") + " events to " + filename);
@@ -642,7 +637,8 @@ public class App
         }
     }
 
-        private static final DateTimeFormatter PREVIEW_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm z");
+    // Format pattern for ZonedDateTime
+    private static final DateTimeFormatter PREVIEW_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm z");
 
     // Formats a temporal value from iCal4j for display, noting all-day and floating times.
     private static String formatTemporal(Temporal temporal) {
@@ -696,7 +692,7 @@ public class App
         return sumString.toString();
     }
 
-        /**
+    /**
      * Converts a temporal value from iCal4j into a LocalDate.
      * All-day events are already a LocalDate, but timed events come back as
      * ZonedDateTime, OffsetDateTime, Instant, or LocalDateTime.
@@ -711,6 +707,7 @@ public class App
         } else if (temporal instanceof OffsetDateTime odt) {
             return odt.toLocalDate();
         } else if (temporal instanceof Instant i) {
+            // convert to ZonedDateTime, then to LocalDate
             return i.atZone(ZoneOffset.UTC).toLocalDate();
         }
         throw new CommandException("Unsupported date type: " + temporal.getClass().getSimpleName());
@@ -731,87 +728,41 @@ public class App
 
     /** Applies the same change to an event's start and end (if it has one). */
     private static void transformDates(VEvent event, UnaryOperator<Temporal> change) {
+        // given an event and a transformation (as a lambda function):
         DtStart<?> dtStart = event.getDateTimeStart();
-        if (dtStart != null) {
+        if (dtStart != null) { // check event has start date
+            // replace DtStart (event start time) with new DtStart with transformation applied
             event.replace(new DtStart<>(change.apply(dtStart.getDate())));
         }
         DtEnd<?> dtEnd = event.getDateTimeEnd();
-        if (dtEnd != null) {
+        if (dtEnd != null) { // check event has end date
+            // replace DtEnd (event end time) with new DtEnd with transformation applied
             event.replace(new DtEnd<>(change.apply(dtEnd.getDate())));
         }
     }
 
     /** Sets the time of day, keeping the date and zone. UTC values are treated as being in UTC. */
     private static Temporal setTimeOfDay(Temporal temporal, LocalTime time) {
+        // Special class for Instant object
         if (temporal instanceof Instant i) {
+            // turn Instant (UTC) into ZonedDateTime, update time, convert back to Instant, then return
             return i.atZone(ZoneOffset.UTC).with(time).toInstant();
         }
+        // For other Temporal classes, return the same object with time replaced.
         return temporal.with(time);
     }
 
-    /** Moves a timed value into a zone. Floating times get the zone attached, all-day dates are left alone. */
-    private static Temporal toZone(Temporal temporal, ZoneId zone) {
-        if (temporal instanceof ZonedDateTime z) {
-            return z.withZoneSameInstant(zone);
-        } else if (temporal instanceof OffsetDateTime o) {
-            return o.atZoneSameInstant(zone);
-        } else if (temporal instanceof Instant i) {
-            return i.atZone(zone);
-        } else if (temporal instanceof LocalDateTime l) {
-            return l.atZone(zone);
-        }
-        return temporal;
-    }
-
-    /** Length of an event, from DTEND if it has one, otherwise from DURATION. */
-    private static Duration getEventDuration(VEvent event) {
-        DtStart<?> dtStart = event.getDateTimeStart();
-        DtEnd<?> dtEnd = event.getDateTimeEnd();
-
-        if (dtStart != null && dtEnd != null) {
-            if (dtStart.getDate() instanceof LocalDate s && dtEnd.getDate() instanceof LocalDate e) {
-                return Duration.ofDays(ChronoUnit.DAYS.between(s, e));
-            }
-            return Duration.between(dtStart.getDate(), dtEnd.getDate());
-        }
-
-        // iCal4j's Duration property has the same name as java.time.Duration, so it's written out in full
-        for (net.fortuna.ical4j.model.property.Duration d :
-                event.<net.fortuna.ical4j.model.property.Duration>getProperties(Property.DURATION)) {
-            TemporalAmount amount = d.getDuration();
-            if (amount instanceof Duration dur) {
-                return dur;
-            } else if (amount instanceof Period p) {
-                return Duration.ofDays(p.getDays());
-            }
-        }
-
-        // No end or duration: all-day events last one day, timed events are instantaneous
-        return (dtStart != null && dtStart.getDate() instanceof LocalDate) ? Duration.ofDays(1) : Duration.ZERO;
-    }
-
-    /** Sets an event's length by writing a DTEND (and dropping any DURATION, since they can't coexist). */
-    private static void setEventDuration(VEvent event, Duration duration) {
-        Temporal start = event.getDateTimeStart().getDate();
-        Temporal end;
-        if (start instanceof LocalDate) {
-            // All-day events are whole days, and last at least one
-            end = start.plus(Math.max(1, duration.toDays()), ChronoUnit.DAYS);
-        } else {
-            end = start.plus(duration);
-        }
-        event.removeAll(Property.DURATION);
-        event.replace(new DtEnd<>(end));
-    }
-
+    // Filter interface to store all filter commands in an array
     protected interface Filter {
-        String getName();
+        String getName(); // Name of filter
 
+        // Boolean check for if an event matches the filter
         boolean eventMatchesFilter(VEvent event, String filterString) throws CommandException;
 
-        String getUsage();
+        String getUsage(); // Description of filter and usage for user
     }
 
+    // CommandException for if user enters bad arguments
     static class CommandException extends RuntimeException {
         protected CommandException() {
             super();
@@ -822,15 +773,17 @@ public class App
         }
     }
 
+    // Edit interface to store all edit commands in an array
     protected interface Edit {
-        String getName();
+        String getName(); // Name of edit
 
         // Applies the edit to the event and reports what happened to it
         EditResult applyEdit(VEvent event, String editString) throws CommandException;
 
-        String getUsage();
+        String getUsage(); // Description of edit and usage for user
     }
 
+    // enum for readability when using applyEdit
     protected enum EditResult {
         EDITED,     // event was changed
         SKIPPED,    // edit doesn't apply to this event (e.g. a time edit on an all-day event)
