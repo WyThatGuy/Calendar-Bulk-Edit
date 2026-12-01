@@ -32,4 +32,4 @@ Editing multiple events in apps like Google Calendar can be a hassle and there a
 
 ## Demo
 
-[Link to demo](https://example.com)
+[Link to demo](https://www.youtube.com/watch?v=T-uFd4Ohdk0)
